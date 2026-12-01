@@ -12,8 +12,10 @@ export default async function CartPage() {
         <a className="brand" href="/menu">{process.env.RESTAURANT_NAME ?? "Restaurant"}<span>.</span></a>
         <SiteNav />
       </header>
-      <h1 className="page-title"><strong>Your</strong> cart</h1>
-      <CartView options={options} />
+      <main>
+        <h1 className="page-title"><strong>Your</strong> cart</h1>
+        <CartView options={options} />
+      </main>
     </div>
   );
 }
