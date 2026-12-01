@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getStaffSessionToken } from "../src/session";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getNotifications, markAllNotificationsRead, markNotificationRead, type StaffNotification } from "../src/api";
 import { colors } from "../src/theme";
 
-const TOKEN_KEY = "saje_staff_session";
 
 export default function NotificationsScreen() {
   const [token, setToken] = useState<string | null>(null);
@@ -24,11 +23,21 @@ export default function NotificationsScreen() {
 
   useEffect(() => {
     let active = true;
-    AsyncStorage.getItem(TOKEN_KEY).then(async saved => {
-      if (!saved) { if (active) setError("Sign in to view your notifications."); return; }
+    getStaffSessionToken().then(async saved => {
+      if (!saved) {
+        if (active) setError("Sign in to view your notifications.");
+        return;
+      }
       if (active) setToken(saved);
-      try { await load(saved); } catch (e) { if (active) setError(e instanceof Error ? e.message : "Unable to load notifications."); }
-      finally { if (active) setLoading(false); }
+      try {
+        await load(saved);
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "Unable to load notifications.");
+      }
+    }).catch(e => {
+      if (active) setError(e instanceof Error ? e.message : "Unable to read your secure session.");
+    }).finally(() => {
+      if (active) setLoading(false);
     });
     return () => { active = false; };
   }, [load]);
