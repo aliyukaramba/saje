@@ -61,11 +61,6 @@ export default function StaffHome() {
     setOrders(data.orders);
   }, []);
 
-  const load = useCallback(async (session: string) => {
-    const [profile] = await Promise.all([getProfile(session), loadOrders(session)]);
-    setUser(profile.user);
-  }, [loadOrders]);
-
   useEffect(() => {
     let active = true;
     getStaffSessionToken().then(async saved => {
