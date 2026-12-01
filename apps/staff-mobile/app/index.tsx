@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator, AppState, Image, Pressable, RefreshControl, ScrollView, StyleSheet,
   Text, TextInput, View,
 } from "react-native";
-import { useRef } from "react";
 import { clearStaffSessionToken, getStaffSessionToken, saveStaffSessionToken } from "../src/session";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -117,7 +116,7 @@ export default function StaffHome() {
       await deactivateStaffPush(token).catch(() => undefined);
       await signOut(token).catch(() => undefined);
     }
-    await AsyncStorage.removeItem(TOKEN_KEY);
+    await clearStaffSessionToken();
     setToken(null); setUser(null); setOrders([]);
   };
 
