@@ -24,10 +24,20 @@ export default function NotificationsScreen() {
   useEffect(() => {
     let active = true;
     getStaffSessionToken().then(async saved => {
-      if (!saved) { if (active) setError("Sign in to view your notifications."); return; }
+      if (!saved) {
+        if (active) setError("Sign in to view your notifications.");
+        return;
+      }
       if (active) setToken(saved);
-      try { await load(saved); } catch (e) { if (active) setError(e instanceof Error ? e.message : "Unable to load notifications."); }
-      finally { if (active) setLoading(false); }
+      try {
+        await load(saved);
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "Unable to load notifications.");
+      }
+    }).catch(e => {
+      if (active) setError(e instanceof Error ? e.message : "Unable to read your secure session.");
+    }).finally(() => {
+      if (active) setLoading(false);
     });
     return () => { active = false; };
   }, [load]);
