@@ -6,7 +6,7 @@ import {
   Text, TextInput, View,
 } from "react-native";
 import { useRef } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { clearStaffSessionToken, getStaffSessionToken, saveStaffSessionToken } from "../src/session";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,7 +14,6 @@ import { getOrders, getProfile, signIn, signOut, updateOrderStatus, type StaffOr
 import { colors } from "../src/theme";
 import { deactivateStaffPush, registerStaffPush } from "../src/notifications";
 
-const TOKEN_KEY = "saje_staff_session";
 const ROLE_LABELS: Record<string, string> = {
   super_admin: "Owner",
   restaurant_manager: "Manager",
@@ -70,7 +69,7 @@ export default function StaffHome() {
 
   useEffect(() => {
     let active = true;
-    AsyncStorage.getItem(TOKEN_KEY).then(async saved => {
+    getStaffSessionToken().then(async saved => {
       if (!saved) return;
       try {
         const [profile, data] = await Promise.all([getProfile(saved), getOrders(saved)]);
@@ -80,7 +79,7 @@ export default function StaffHome() {
           setOrders(data.orders);
         }
       } catch {
-        await AsyncStorage.removeItem(TOKEN_KEY);
+        await clearStaffSessionToken();
       }
     });
     return () => { active = false; };
@@ -90,7 +89,7 @@ export default function StaffHome() {
     setBusy(true); setError("");
     try {
       const result = await signIn(email.trim(), password);
-      await AsyncStorage.setItem(TOKEN_KEY, result.token);
+      await saveStaffSessionToken(result.token);
       await registerStaffPush(result.token).catch(() => undefined);
       setToken(result.token);
       setUser(result.user);
