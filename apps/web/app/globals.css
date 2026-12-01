@@ -18,7 +18,7 @@
   --radius-card: 20px;
   --radius-pill: 999px;
   --shadow-card: 0 1px 2px rgba(18, 18, 18, 0.04), 0 8px 24px rgba(18, 18, 18, 0.05);
-  --font-sans: "Inter", ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: light;
 }
 
@@ -251,7 +251,7 @@ body {
   from { opacity: 0; transform: translateY(14px) scale(0.985); filter: blur(4px); }
   to   { opacity: 1; transform: none; filter: none; }
 }
-.card, .product, .page-title, .section-head, .home-hero-copy, .lede {
+.card, .product, .section-head, .home-hero-copy, .lede {
   animation: rise 0.6s var(--ease-out) both;
 }
 .product-grid > :nth-child(2) { animation-delay: 0.06s; }
