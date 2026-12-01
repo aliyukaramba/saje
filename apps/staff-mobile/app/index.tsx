@@ -80,6 +80,8 @@ export default function StaffHome() {
       } catch {
         await clearStaffSessionToken();
       }
+    }).catch(e => {
+      if (active) setError(e instanceof Error ? e.message : "Unable to read your secure session.");
     });
     return () => { active = false; };
   }, []);
