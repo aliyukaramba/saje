@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet,
+  ActivityIndicator, AppState, Image, Pressable, RefreshControl, ScrollView, StyleSheet,
   Text, TextInput, View,
 } from "react-native";
+import { useRef } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -57,11 +58,15 @@ export default function StaffHome() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
-  const load = useCallback(async (session: string) => {
-    const [profile, data] = await Promise.all([getProfile(session), getOrders(session)]);
-    setUser(profile.user);
+  const loadOrders = useCallback(async (session: string) => {
+    const data = await getOrders(session);
     setOrders(data.orders);
   }, []);
+
+  const load = useCallback(async (session: string) => {
+    const [profile] = await Promise.all([getProfile(session), loadOrders(session)]);
+    setUser(profile.user);
+  }, [loadOrders]);
 
   useEffect(() => {
     let active = true;
@@ -89,19 +94,24 @@ export default function StaffHome() {
       await registerStaffPush(result.token).catch(() => undefined);
       setToken(result.token);
       setUser(result.user);
-      await load(result.token);
+      await loadOrders(result.token);
       setPassword("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to sign in.");
     } finally { setBusy(false); }
   };
 
-  const onRefresh = useCallback(async () => {
+  const refreshOrders = useCallback(async () => {
     if (!token) return;
+    try { await loadOrders(token); }
+    catch (e) { setError(e instanceof Error ? e.message : "Refresh failed."); }
+  }, [token, loadOrders]);
+
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    try { await load(token); } catch (e) { setError(e instanceof Error ? e.message : "Refresh failed."); }
+    try { await refreshOrders(); }
     finally { setRefreshing(false); }
-  }, [token, load]);
+  }, [refreshOrders]);
 
   const onLogout = async () => {
     if (token) {
@@ -146,7 +156,7 @@ export default function StaffHome() {
     && !user.roles.includes("restaurant_manager")
     && !user.roles.includes("super_admin");
   if (isKitchenOnly) {
-    return <KitchenBoard token={token} user={user} orders={orders} onRefresh={onRefresh} onLogout={onLogout} />;
+    return <KitchenBoard token={token} user={user} orders={orders} onRefresh={refreshOrders} onLogout={onLogout} />;
   }
 
   const home = roleHome(user.roles);
@@ -266,9 +276,25 @@ function KitchenBoard({ token, user, orders, onRefresh, onLogout }: {
   const [refreshing, setRefreshing] = useState(false);
   const [expandedOrders, setExpandedOrders] = useState<Set<string>>(() => new Set());
 
+  const pollInFlight = useRef(false);
+
   useEffect(() => {
-    const timer = setInterval(() => { void onRefresh(); }, 8000);
-    return () => clearInterval(timer);
+    let active = true;
+    const poll = async () => {
+      if (!active || AppState.currentState !== "active" || pollInFlight.current) return;
+      pollInFlight.current = true;
+      try { await onRefresh(); }
+      finally { pollInFlight.current = false; }
+    };
+    const timer = setInterval(() => { void poll(); }, 10000);
+    const appState = AppState.addEventListener("change", state => {
+      if (state === "active") void poll();
+    });
+    return () => {
+      active = false;
+      clearInterval(timer);
+      appState.remove();
+    };
   }, [onRefresh]);
 
   const update = async (order: StaffOrder, status: "ACCEPTED" | "PREPARING" | "READY") => {
@@ -373,7 +399,7 @@ function KitchenBoard({ token, user, orders, onRefresh, onLogout }: {
         {lane("Incoming", "New paid and confirmed tickets", incoming, "incoming")}
         {lane("Preparing", "Orders being worked on", preparing, "preparing")}
         {lane("Ready to serve", "Completed kitchen tickets", ready, "ready")}
-        <Text style={styles.footer}>Auto-refreshes every 8 seconds · Pull down to refresh</Text>
+        <Text style={styles.footer}>Auto-refreshes every 10 seconds while active · Pull down to refresh</Text>
       </ScrollView>
     </SafeAreaView>
   );
