@@ -16,7 +16,7 @@ export default function RootLayout() {
   useEffect(() => {
     void getStaffSessionToken().then(token => {
       if (token) void registerStaffPush(token).catch(() => undefined);
-    });
+    }).catch(() => undefined);
     const subscription = Notifications.addNotificationResponseReceivedListener(() => {
       router.push("/notifications");
     });
