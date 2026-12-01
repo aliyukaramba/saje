@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { fetchMenu, type Menu, type MenuItem } from "../../src/api";
@@ -18,7 +18,13 @@ export default function MenuScreen() {
     if (refresh) setRefreshing(true);
     else setLoading(true);
     setError(null);
-    try { setMenu(await fetchMenu()); }
+    try {
+      const nextMenu = await fetchMenu();
+      setMenu(nextMenu);
+      void Promise.all(nextMenu.items.slice(0, 6).map(item =>
+        item.imageUrl ? Image.prefetch(item.imageUrl).catch(() => false) : Promise.resolve(false),
+      ));
+    }
     catch (e) { setError(e instanceof Error ? e.message : "The menu could not be loaded."); }
     finally { setLoading(false); setRefreshing(false); }
   }
@@ -37,49 +43,55 @@ export default function MenuScreen() {
   if (error && !menu) return <Centered><Text style={styles.error}>{error}</Text><Pressable style={styles.retryButton} onPress={() => void loadMenu()}><Text style={styles.retryText}>Try again</Text></Pressable></Centered>;
   if (!menu || menu.source === "unavailable") return <Centered><Text style={styles.error}>The menu is temporarily unavailable.</Text><Pressable style={styles.retryButton} onPress={() => void loadMenu()}><Text style={styles.retryText}>Reload menu</Text></Pressable></Centered>;
 
+
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadMenu(true)} tintColor={colors.brand} />}>
-      <View style={styles.hero}>
-        <Text style={styles.kicker}>Today's menu</Text>
-        <Text style={styles.heading}>What are you <Text style={styles.headingLight}>craving?</Text></Text>
-      </View>
-
-      <View style={styles.searchBox}><Ionicons name="search-outline" size={19} color={colors.muted} /><TextInput value={search} onChangeText={setSearch} placeholder="Search dishes…" placeholderTextColor={colors.muted} style={styles.searchInput} returnKeyType="search" />{search.length > 0 ? <Pressable onPress={() => setSearch("")} accessibilityRole="button" accessibilityLabel="Clear search"><Ionicons name="close-circle" size={18} color={colors.muted} /></Pressable> : null}</View>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-        <Chip label="All" active={categoryId === "all"} onPress={() => setCategoryId("all")} />
-        {menu.categories.map((c) => (
-          <Chip key={c.id} label={c.name} active={categoryId === c.id} onPress={() => setCategoryId(c.id)} />
-        ))}
-      </ScrollView>
-
-      {featured.length > 0 && !search.trim() ? (
-        <>
-          <Text style={styles.section}>Featured</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.featuredRow}>
-            {featured.map((item) => (
-              <Pressable key={item.id} style={styles.featuredCard} onPress={() => router.push(`/dish/${item.id}`)} accessibilityRole="button" accessibilityLabel={item.name}>
-                <Photo uri={item.imageUrl} style={styles.featuredPhoto} />
-                <View style={styles.featuredShade} />
-                <View style={styles.featuredText}>
-                  <Text style={styles.featuredName} numberOfLines={1}>{item.name}</Text>
-                  <Text style={styles.featuredPrice}>{item.discountPrice ?? item.price}</Text>
-                </View>
-              </Pressable>
-            ))}
+    <FlatList
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      data={items}
+      keyExtractor={item => item.id}
+      numColumns={2}
+      columnWrapperStyle={styles.gridRow}
+      ItemSeparatorComponent={() => <View style={styles.rowSeparator} />}
+      renderItem={({ item }) => <DishCard item={item} />}
+      ListHeaderComponent={
+        <View style={styles.listHeader}>
+          <View style={styles.hero}>
+            <Text style={styles.kicker}>Today's menu</Text>
+            <Text style={styles.heading}>What are you <Text style={styles.headingLight}>craving?</Text></Text>
+          </View>
+          <View style={styles.searchBox}><Ionicons name="search-outline" size={19} color={colors.muted} /><TextInput value={search} onChangeText={setSearch} placeholder="Search dishes…" placeholderTextColor={colors.muted} style={styles.searchInput} returnKeyType="search" />{search.length > 0 ? <Pressable onPress={() => setSearch("")} accessibilityRole="button" accessibilityLabel="Clear search"><Ionicons name="close-circle" size={18} color={colors.muted} /></Pressable> : null}</View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            <Chip label="All" active={categoryId === "all"} onPress={() => setCategoryId("all")} />
+            {menu.categories.map((c) => <Chip key={c.id} label={c.name} active={categoryId === c.id} onPress={() => setCategoryId(c.id)} />)}
           </ScrollView>
-        </>
-      ) : null}
-
-      <View style={styles.sectionHeader}><View><Text style={styles.section}>{search.trim() ? "Search results" : categoryId === "all" ? "All dishes" : menu.categories.find((c) => c.id === categoryId)?.name}</Text><Text style={styles.resultCount}>{items.length} {items.length === 1 ? "dish" : "dishes"} available</Text></View></View>
-      {items.length === 0 ? <View style={styles.emptyState}><Ionicons name="search-outline" size={26} color={colors.muted} /><Text style={styles.emptyTitle}>No dishes found</Text><Text style={styles.muted}>Try another search or category.</Text><Pressable onPress={() => { setSearch(""); setCategoryId("all"); }}><Text style={styles.clearFilters}>Clear filters</Text></Pressable></View> : null}
-      <View style={styles.grid}>
-        {items.map((item) => (
-          <DishCard key={item.id} item={item} />
-        ))}
-      </View>
-    </ScrollView>
-  );
+          {featured.length > 0 && !search.trim() ? (
+            <>
+              <Text style={styles.section}>Featured</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.featuredRow}>
+                {featured.map((item) => (
+                  <Pressable key={item.id} style={styles.featuredCard} onPress={() => router.push("/dish/" + item.id)} accessibilityRole="button" accessibilityLabel={item.name}>
+                    <Photo uri={item.imageUrl} style={styles.featuredPhoto} />
+                    <View style={styles.featuredShade} />
+                    <View style={styles.featuredText}>
+                      <Text style={styles.featuredName} numberOfLines={1}>{item.name}</Text>
+                      <Text style={styles.featuredPrice}>{item.discountPrice ?? item.price}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </>
+          ) : null}
+          <View style={styles.sectionHeader}><View><Text style={styles.section}>{search.trim() ? "Search results" : categoryId === "all" ? "All dishes" : menu.categories.find((c) => c.id === categoryId)?.name}</Text><Text style={styles.resultCount}>{items.length} {items.length === 1 ? "dish" : "dishes"} available</Text></View></View>
+        </View>
+      }
+      ListEmptyComponent={
+        <View style={styles.emptyState}><Ionicons name="search-outline" size={26} color={colors.muted} /><Text style={styles.emptyTitle}>No dishes found</Text><Text style={styles.muted}>Try another search or category.</Text><Pressable onPress={() => { setSearch(""); setCategoryId("all"); }}><Text style={styles.clearFilters}>Clear filters</Text></Pressable></View>
+      }
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadMenu(true)} tintColor={colors.brand} />}
+    />
 }
 
 function DishCard({ item }: { item: MenuItem }) {
@@ -137,7 +149,8 @@ function Centered({ children }: { children: React.ReactNode }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
-  content: { paddingTop: 12, paddingBottom: 150, gap: 18 },
+  content: { paddingTop: 12, paddingBottom: 150 },
+  listHeader: { gap: 18, marginBottom: 18 },
   hero: { paddingHorizontal: 20, gap: 4 },
   kicker: { color: colors.brand, fontSize: 10, fontWeight: "800", letterSpacing: 1.2 },
   heading: { fontSize: 30, lineHeight: 36, fontWeight: "800", color: colors.ink, letterSpacing: -0.6 },
@@ -159,7 +172,8 @@ const styles = StyleSheet.create({
   featuredPrice: { color: "#fff", fontWeight: "700", backgroundColor: "rgba(255,255,255,0.22)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: "hidden" },
   sectionHeader: { paddingHorizontal: 0 },
   resultCount: { color: colors.muted, fontSize: 12, paddingHorizontal: 20, marginTop: 2 },
-  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", paddingHorizontal: 16, rowGap: 14 },
+  gridRow: { paddingHorizontal: 16, justifyContent: "space-between" },
+  rowSeparator: { height: 14 },
   card: { width: "48.2%", backgroundColor: colors.surface, borderRadius: 21, padding: 9, gap: 5, borderWidth: 1, borderColor: colors.line },
   cardPhoto: { width: "100%", height: 124, borderRadius: 15, marginBottom: 5 },
   name: { fontSize: 14, fontWeight: "800", color: colors.ink, marginTop: 2 },
