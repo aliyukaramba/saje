@@ -1,7 +1,7 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getStaffSessionToken } from "../src/session";
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { registerStaffPush } from "../src/notifications";
@@ -14,7 +14,7 @@ Notifications.setNotificationHandler({
 
 export default function RootLayout() {
   useEffect(() => {
-    void AsyncStorage.getItem("saje_staff_session").then(token => {
+    void getStaffSessionToken().then(token => {
       if (token) void registerStaffPush(token).catch(() => undefined);
     });
     const subscription = Notifications.addNotificationResponseReceivedListener(() => {
