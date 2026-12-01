@@ -92,6 +92,7 @@ export default function MenuScreen() {
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadMenu(true)} tintColor={colors.brand} />}
     />
+  );
 }
 
 function DishCard({ item }: { item: MenuItem }) {
